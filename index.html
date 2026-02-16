@@ -1,0 +1,215 @@
+import React, { useState, useEffect } from 'react';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Calculator, CheckCircle2, AlertCircle, Edit3, BookOpen } from 'lucide-react';
+
+const App = () => {
+  // Equation ax + by = c inputs
+  const [aStr, setAStr] = useState('3');
+  const [bStr, setBStr] = useState('5');
+  const [cStr, setCStr] = useState('7');
+  
+  // Particular solution inputs (x = ..., y = ...)
+  const [manualXStr, setManualXStr] = useState('');
+  const [manualYStr, setManualYStr] = useState('');
+  
+  const [result, setResult] = useState(null);
+
+  // Parse strings to integers
+  const a = parseInt(aStr) || 0;
+  const b = parseInt(bStr) || 0;
+  const c = parseInt(cStr) || 0;
+  const mx = parseInt(manualXStr) || 0;
+  const my = parseInt(manualYStr) || 0;
+
+  // Euclidean Algorithm for GCD
+  const getGCD = (a, b) => {
+    a = Math.abs(a);
+    b = Math.abs(b);
+    while (b) {
+      a %= b;
+      [a, b] = [b, a];
+    }
+    return a;
+  };
+
+  useEffect(() => {
+    if (a === 0 && b === 0) {
+      setResult({ error: "aとbの少なくとも一方は0以外である必要があります。" });
+      return;
+    }
+
+    const gcd = getGCD(a, b);
+
+    // Check if solution exists
+    if (c % gcd !== 0) {
+      setResult({ 
+        error: `解なし: ${c} は最大公約数 ${gcd} の倍数ではありません。`,
+        gcd 
+      });
+      return;
+    }
+
+    // Increments for general solution: x = x0 + (b/gcd)k, y = y0 - (a/gcd)k
+    const stepX = b / gcd;
+    const stepY = -a / gcd;
+
+    // Validate the manual particular solution
+    const isManualValid = (a * mx + b * my === c);
+    const hasInput = manualXStr !== '' && manualYStr !== '';
+
+    setResult({
+      gcd,
+      stepX,
+      stepY,
+      isManualValid,
+      hasInput,
+      error: null
+    });
+  }, [a, b, c, mx, my, manualXStr, manualYStr]);
+
+  const handleInputChange = (setter) => (e) => {
+    const val = e.target.value;
+    if (val === "" || val === "-" || /^-?\d+$/.test(val)) {
+      setter(val);
+    }
+  };
+
+  // Helper to format general solution as "nk + m"
+  const formatSolution = (constant, coefficient) => {
+    if (coefficient === 0) return `${constant}`;
+    
+    let partK = "";
+    if (coefficient === 1) partK = "k";
+    else if (coefficient === -1) partK = "-k";
+    else partK = `${coefficient}k`;
+
+    if (constant === 0) return partK;
+    
+    const sign = constant > 0 ? "+" : "-";
+    const absConstant = Math.abs(constant);
+    return `${partK} ${sign} ${absConstant}`;
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 p-4 md:p-8 flex flex-col items-center font-sans text-slate-900 text-base">
+      <div className="max-w-xl w-full space-y-6">
+        <div className="text-center space-y-2">
+          <h1 className="text-2xl font-bold flex items-center justify-center gap-2 text-slate-800">
+            <Calculator className="w-6 h-6 text-blue-600" />
+            一次不定方程式の一般解
+          </h1>
+          <p className="text-sm text-slate-500 font-medium font-mono tracking-tight uppercase tracking-widest">ax + by = c</p>
+        </div>
+
+        {/* 1. Equation Settings */}
+        <Card className="shadow-sm border-slate-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold text-slate-500 uppercase tracking-wider">1. 方程式の係数</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="a" className="text-[10px] text-slate-400 font-bold uppercase">a (xの係数)</Label>
+                <Input id="a" value={aStr} onChange={handleInputChange(setAStr)} className="text-center font-mono font-bold border-slate-200" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="b" className="text-[10px] text-slate-400 font-bold uppercase">b (yの係数)</Label>
+                <Input id="b" value={bStr} onChange={handleInputChange(setBStr)} className="text-center font-mono font-bold border-slate-200" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c" className="text-[10px] text-slate-400 font-bold uppercase">c (定数)</Label>
+                <Input id="c" value={cStr} onChange={handleInputChange(setCStr)} className="text-center font-mono font-bold border-slate-200" />
+              </div>
+            </div>
+            <div className="mt-4 p-4 bg-slate-900 text-slate-100 rounded-lg text-center font-serif italic text-2xl shadow-inner">
+              {a}x + ({b})y = {c}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* 2. Particular Solution Input (x=, y= format) */}
+        <Card className="shadow-sm border-slate-200">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-bold text-slate-500 uppercase tracking-wider">2. 見つけた特殊解</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex items-center gap-3">
+                <Label htmlFor="x0" className="text-xl font-mono font-bold text-slate-400 shrink-0">x =</Label>
+                <Input 
+                  id="x0" 
+                  value={manualXStr} 
+                  onChange={handleInputChange(setManualXStr)} 
+                  placeholder="0" 
+                  className="text-left font-mono text-xl border-slate-200 h-12 focus:ring-blue-500" 
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <Label htmlFor="y0" className="text-xl font-mono font-bold text-slate-400 shrink-0">y =</Label>
+                <Input 
+                  id="y0" 
+                  value={manualYStr} 
+                  onChange={handleInputChange(setManualYStr)} 
+                  placeholder="0" 
+                  className="text-left font-mono text-xl border-slate-200 h-12 focus:ring-blue-500" 
+                />
+              </div>
+            </div>
+
+            {result?.error ? (
+              <Alert variant="destructive" className="mt-2">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-xs">{result.error}</AlertDescription>
+              </Alert>
+            ) : result?.hasInput && (
+              <div className={`flex items-center justify-center gap-2 p-2 rounded-md text-sm font-bold ${result.isManualValid ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-600'}`}>
+                {result.isManualValid ? (
+                  <><CheckCircle2 className="w-4 h-4" /> この値で正しいです</>
+                ) : (
+                  <><AlertCircle className="w-4 h-4" /> 解として成立していません (和: {a * mx + b * my})</>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* 3. General Solution Output */}
+        {result && !result.error && result.hasInput && result.isManualValid ? (
+          <Card className="shadow-xl border-0 bg-blue-600 text-white overflow-hidden animate-in fade-in zoom-in duration-300">
+            <CardHeader className="bg-blue-700/50 pb-3">
+              <CardTitle className="text-base flex items-center gap-2 font-bold uppercase tracking-wider">
+                <BookOpen className="w-4 h-4 text-blue-200" />
+                一般解
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-8 text-center space-y-6">
+              <div className="bg-white/10 backdrop-blur-md p-8 rounded-xl border border-white/20 shadow-inner">
+                <div className="text-4xl font-mono font-black leading-tight tracking-widest drop-shadow-sm">
+                  x = {formatSolution(mx, result.stepX)}<br/>
+                  y = {formatSolution(my, result.stepY)}
+                </div>
+                <div className="mt-6 text-sm font-medium opacity-90 tracking-wider">
+                  （k は整数）
+                </div>
+              </div>
+              
+              <div className="pt-4 border-t border-white/10 text-[10px] opacity-70 leading-relaxed italic px-2">
+                この解は、入力された特殊解 ({mx}, {my}) と係数に基づいて構成されました。
+              </div>
+            </CardContent>
+          </Card>
+        ) : !result?.error && (
+          <div className="p-12 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center text-slate-400 bg-white/50">
+            <Edit3 className="w-10 h-10 mb-3 opacity-20" />
+            <p className="text-sm font-medium italic">特殊解を入力してください</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default App;
